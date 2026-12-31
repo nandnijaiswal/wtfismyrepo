@@ -174,7 +174,7 @@ Two engines, chained. The **data engine** (deterministic) extracts ground-truth 
 ```
 
 **Data engine:**
-1. **Scan** — list git-tracked files (respects `.gitignore`), read parseable sources (JS/TS/JSX/Python/Go).
+1. **Scan** — list git-tracked files (respects `.gitignore`), read parseable sources (JS/TS/JSX/Python/Go/Rust).
 2. **Graph** — parse real `import` / `require` / `from` statements, resolve to internal files, build a who-depends-on-whom graph.
 3. **PageRank** — power iteration with damping + dangling-node handling. High rank = the spine.
 4. **Churn** — `git log` change-frequency per file.
@@ -225,7 +225,8 @@ documentation/        docs · test/ unit tests · .github/ CI
 
 This is a young project — early issues and PRs are especially welcome:
 
-- [ ] Rust / Java / Ruby import parsing
+- [x] Rust file modules and common `use` paths (heuristic, no macro expansion)
+- [ ] Java / Ruby import parsing
 - [ ] `gh`-free history via the GitHub REST API
 - [ ] Per-directory "responsibility" summaries
 - [ ] Published to npm (`npx wtfismyrepo`, no `github:` prefix)

@@ -29,7 +29,7 @@ export function detectStack(exists) {
 
 /** Source-file extensions we know how to parse imports from. */
 export const PARSEABLE_EXT = new Set([
-  ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".go",
+  ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py", ".go", ".rs",
 ]);
 
 /** Directories that are never interesting for onboarding. */

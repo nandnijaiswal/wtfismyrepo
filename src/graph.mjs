@@ -33,6 +33,13 @@ export function extractImports(content, ext) {
     // single import "x"  and  grouped import ( "x" \n "y" )
     push(/import\s+"([^"]+)"/g);
     push(/^\s*"([^"]+)"\s*$/gm); // lines inside an import ( ... ) block
+  } else if (ext === ".rs") {
+    // A file module is relative to the declaring module. Inline modules have no
+    // file of their own. Keep the common prefix of grouped and glob imports.
+    const item = /(?:^|;)\s*(?:pub(?:\([^)]*\))?\s+)?(?:mod\s+(\w+)\s*(?=;)|use\s+(\w+(?:::\w+)*))/gm;
+    for (const [, mod, use] of content.matchAll(item)) {
+      specs.push(mod ? `self::${mod}` : use);
+    }
   }
   return specs;
 }
@@ -67,6 +74,8 @@ export function resolveImport(spec, fromFile, fileSet, ext) {
     return hit ?? null;
   }
 
+  if (ext === ".rs") return resolveRust(spec, fromFile, fileSet);
+
   // JS/TS
   if (!isRelative) return null; // bare specifier = npm package
   const baseDir = path.posix.dirname(fromFile);
@@ -77,6 +86,42 @@ export function resolveImport(spec, fromFile, fileSet, ext) {
     `${target}/index.ts`, `${target}/index.tsx`, `${target}/index.js`, `${target}/index.mjs`,
   ];
   return firstExisting(candidates, fileSet);
+}
+
+// Rust stores a module either in foo.rs or foo/mod.rs. Descendants of
+// both layouts live under foo/. Only walk up as far as the crate root.
+function resolveRust(spec, fromFile, fileSet) {
+  const { dir, name } = path.posix.parse(fromFile);
+  let root = dir;
+  while (root && root !== "/" && path.posix.basename(root) !== "src" &&
+         !fileSet.has(`${root}/lib.rs`) && !fileSet.has(`${root}/main.rs`)) {
+    root = path.posix.dirname(root);
+    if (root === ".") root = "";
+  }
+
+  const parts = spec.split("::");
+  let base = root;
+  if (parts[0] === "crate") {
+    parts.shift();
+  } else if (parts[0] === "self" || parts[0] === "super") {
+    base = ["lib", "main", "mod"].includes(name) ? dir : path.posix.join(dir, name);
+    if (parts[0] === "self") parts.shift();
+    while (parts[0] === "super") {
+      if (base === root) return null;
+      base = path.posix.dirname(base);
+      if (base === ".") base = "";
+      parts.shift();
+    }
+  }
+
+  // The tail can name an item (e.g. crate::db::Store), not another file.
+  while (parts.length) {
+    const target = path.posix.join(base, parts.join("/"));
+    const hit = firstExisting([`${target}.rs`, `${target}/mod.rs`], fileSet);
+    if (hit) return hit;
+    parts.pop();
+  }
+  return null;
 }
 
 function firstExisting(candidates, fileSet) {
